@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bảng điểm Trọng tài</title>
+
+<style>
+body {
+    font-family: Arial, sans-serif;
+    text-align: center;
+    margin: 10px;
+    text-transform: uppercase;
+}
+h2 { margin: 5px 0; }
+
+.match {
+    font-size: 22px;
+    margin: 10px 0;
+}
+
+.result {
+    margin: 10px auto;
+    padding: 12px;
+    border-radius: 10px;
+    border: 2px solid #1e3a8a;
+    font-size: 24px;
+    font-weight: bold;
+    max-width: 200px;
+}
+
+.buttons {
+    display: flex;
+    gap: 10px;
+    margin-top: 15px;
+}
+
+button {
+    flex: 1;
+    height: 130px;
+    font-size: 60px;
+    border: none;
+    border-radius: 18px;
+    color: white;
+    font-weight: bold;
+}
+
+.red { background: #b91c1c; }
+.blue { background: #1e3a8a; }
+
+button.active {
+    box-shadow: 0 0 20px 5px yellow;
+    transform: scale(1.05);
+}
+
+button.disabled {
+    opacity: 0.4;
+}
+
+</style>
+
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
+</head>
+
+<body>
+
+<h2>TRỌNG TÀI</h2>
+
+<div class="match">
+    TRẬN: <span id="matchNum">1</span>
+</div>
+
+<div class="result" id="resultBox">
+    KẾT QUẢ
+</div>
+
+<div class="buttons">
+    <button id="btnRed" class="red" onclick="sendResult('d')">ĐỎ</button>
+    <button id="btnBlue" class="blue" onclick="sendResult('x')">XANH</button>
+</div>
+
+<div id="historyBox" style="
+height:200px;
+overflow-y:auto;
+border:1px solid #ccc;
+margin-top:10px;
+padding:5px;
+font-size:16px;">
+</div>
+
+<script>
+
+/* ===== FIREBASE CONFIG ===== */
+
+const firebaseConfig = {
+  apiKey: "AIzaSyAFfssRfTNd6xgx9gQ_dxoIkHvRbManzIc",
+  authDomain: "hanoitkd-dk.firebaseapp.com",
+  databaseURL: "https://hanoitkd-dk-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId: "hanoitkd-dk",
+  storageBucket: "hanoitkd-dk.firebasestorage.app",
+  messagingSenderId: "303725992268",
+  appId: "1:303725992268:web:541b17d233cd0f15a8d7e9"
+};
+
+firebase.initializeApp(firebaseConfig);
+const db = firebase.database();
+
+/* ===== AUTO ASSIGN JUDGE ID ===== */
+
+let judgeId = sessionStorage.getItem("judgeId");
+
+if (!judgeId) {
+    const num = prompt("Nhập số trọng tài (1-3):");
+    judgeId = "J" + num;
+    sessionStorage.setItem("judgeId", judgeId);
+}
+
+console.log("Judge ID:", judgeId);
+
+/* ===== VARIABLES ===== */
+
+let hasVotedThisMatch = false;
+let currentMatchNumber = 1;
+let locked = false;
+
+const resultBox = document.getElementById("resultBox");
+const matchNum = document.getElementById("matchNum");
+
+/* ===== LOCK LISTENER ===== */
+
+db.ref("matchLocked").on("value", snap => {
+    locked = !!snap.val();
+});
+
+/* ===== MATCH CHANGE ===== */
+
+db.ref("currentMatch").on("value", snap => {
+
+    const match = snap.val();
+    if (!match) return;
+
+    currentMatchNumber = match;
+    matchNum.textContent = match;
+
+    hasVotedThisMatch = false;
+    unlockUI();
+    resetUI();
+
+});
+
+/* ===== RESET UI ===== */
+
+function resetUI() {
+    resultBox.textContent = "KẾT QUẢ";
+    resultBox.style.color = "black";
+
+    const btnRed = document.getElementById("btnRed");
+    const btnBlue = document.getElementById("btnBlue");
+
+    btnRed.classList.remove("active", "disabled");
+    btnBlue.classList.remove("active", "disabled");
+}
+
+/* ===== LOCK / UNLOCK ===== */
+
+function lockUI() {
+    document.querySelectorAll("button").forEach(btn => btn.disabled = true);
+}
+
+function unlockUI() {
+    document.querySelectorAll("button").forEach(btn => btn.disabled = false);
+}
+
+/* ===== BEEP ===== */
+
+let audioCtx;
+function beep() {
+    try {
+        if (!audioCtx)
+            audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+
+        const osc = audioCtx.createOscillator();
+        osc.frequency.value = 900;
+        osc.connect(audioCtx.destination);
+        osc.start();
+        osc.stop(audioCtx.currentTime + 0.08);
+    } catch(e){}
+}
+
+/* ===== SEND RESULT (SAFE) ===== */
+
+function sendResult(val) {
+
+    if (locked) return;
+
+    if (hasVotedThisMatch) {
+        alert("Bạn đã vote trận này rồi!");
+        return;
+    }
+
+    const voteRef = db.ref("liveResults/" + judgeId);
+
+    voteRef.once("value").then(snapshot => {
+
+    if (snapshot.exists() &&
+        String(snapshot.val().match) === String(currentMatchNumber)) {
+
+        hasVotedThisMatch = true;
+        lockUI();
+        return;
+    }
+
+        voteRef.set({
+    	match: currentMatchNumber,
+    	vote: val,
+    	time: Date.now()
+	}).then(() => {
+
+    hasVotedThisMatch = true;
+    lockUI();
+
+    highlightVote(val); // ✅ thêm dòng này
+
+    if (val === "x") {
+        resultBox.textContent = "XANH THẮNG";
+        resultBox.style.color = "#1d4ed8";
+    } else {
+        resultBox.textContent = "ĐỎ THẮNG";
+        resultBox.style.color = "red";
+    }
+
+    	beep();
+	});
+
+    	});
+	}
+
+function highlightVote(val) {
+    const btnRed = document.getElementById("btnRed");
+    const btnBlue = document.getElementById("btnBlue");
+
+    btnRed.classList.remove("active");
+    btnBlue.classList.remove("active");
+
+    if (val === "x") {
+        btnBlue.classList.add("active");
+        btnRed.classList.add("disabled");
+    } else if (val === "d") {
+        btnRed.classList.add("active");
+        btnBlue.classList.add("disabled");
+    }
+}
+
+/* ===== LOAD HISTORY 10 MATCH ===== */
+
+db.ref("matchHistory")
+.limitToLast(10)
+.on("value", snap => {
+
+    const box = document.getElementById("historyBox");
+    box.innerHTML = "";
+
+    snap.forEach(child => {
+
+        const data = child.val();
+        const div = document.createElement("div");
+
+        div.innerHTML =
+            "<b>" + child.key + "</b> → " +
+            data.result +
+            " | J1:" + (data.votes?.J1?.vote || "-") +
+            " J2:" + (data.votes?.J2?.vote || "-") +
+            " J3:" + (data.votes?.J3?.vote || "-");
+
+        box.appendChild(div);
+
+    });
+
+});
+
+</script>
+
+</body>
+</html>
