@@ -94,23 +94,35 @@ margin-bottom:10px;
 <h2 id="judgeTitle">TRỌNG TÀI</h2>
 
 <div id="loginBox">
-
 <select id="judgeSelect">
-
 <option value="">CHỌN</option>
-
 <option value="J1">J1</option>
 <option value="J2">J2</option>
 <option value="J3">J3</option>
 <option value="J4">J4</option>
 <option value="J5">J5</option>
-
 </select>
 
-<button onclick="loginJudge()">
+<button
+id="loginBtn"
+onclick="loginJudge()">
 ĐĂNG NHẬP
 </button>
 
+<button
+id="logoutBtn"
+onclick="logoutJudge()"
+style="display:none;">
+ĐĂNG XUẤT
+</button>
+<div id="judgeStatus"
+style="
+font-size:18px;
+font-weight:bold;
+color:#666;
+margin-bottom:8px;">
+🔴 CHƯA ĐĂNG NHẬP
+</div>
 </div>
 
 </div>
@@ -122,7 +134,13 @@ margin-bottom:10px;
 <div class="result" id="resultBox">
     KẾT QUẢ
 </div>
-
+<div id="sendStatus"
+style="
+font-size:18px;
+font-weight:bold;
+margin-top:8px;
+color:#666;">
+</div>
 <div class="buttons">
     <button id="btnRed" class="red" onclick="sendResult('d')">ĐỎ</button>
     <button id="btnBlue" class="blue" onclick="sendResult('x')">XANH</button>
@@ -153,7 +171,39 @@ const firebaseConfig = {
 
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
+const connectedRef = firebase.database().ref(".info/connected");
 
+connectedRef.on("value", snap => {
+
+    if (!judgeId) return;
+
+    if (snap.val() === true) {
+
+        document.getElementById("judgeStatus").innerHTML =
+            "🟢 ĐÃ KẾT NỐI";
+
+        document.getElementById("judgeStatus").style.color =
+            "green";
+
+    } else {
+
+        document.getElementById("judgeStatus").innerHTML =
+            "🔴 MẤT KẾT NỐI";
+
+        document.getElementById("judgeStatus").style.color =
+            "red";
+
+    }
+
+});
+let judgeCount=3;
+
+db.ref("settings/judgeCount")
+.on("value",snap=>{
+
+    judgeCount=snap.val()||3;
+
+});
 /* ===== AUTO ASSIGN JUDGE ID ===== */
 
 let judgeId = localStorage.getItem("judgeId") || "";
@@ -165,13 +215,15 @@ const DEVICE_ID =
 localStorage.setItem("deviceId", DEVICE_ID);
 
 console.log("Judge ID:", judgeId);
+if(judgeId){autoLoginJudge();}
 
 /* ===== VARIABLES ===== */
 
 let hasVotedThisMatch = false;
 let currentMatchNumber = 1;
 let locked = false;
-
+lockUI();
+let heartbeat = null;
 const resultBox = document.getElementById("resultBox");
 const matchNum = document.getElementById("matchNum");
 
@@ -190,12 +242,55 @@ db.ref("currentMatch").on("value", snap => {
 
     currentMatchNumber = match;
     matchNum.textContent = match;
+if(judgeId){
 
+    db.ref("judgeReady/"+judgeId).set({
+
+        match:currentMatchNumber,
+        ready:true,
+	device: DEVICE_ID,
+        time:Date.now()
+
+    });
+
+}
     hasVotedThisMatch = false;
     unlockUI();
     resetUI();
 
 });
+let ackListener = null;
+
+function startAckListener(){
+
+    if(!judgeId) return;
+
+    if(ackListener){
+        ackListener.off();
+    }
+
+    ackListener =
+        db.ref("liveResults/"+judgeId);
+
+    ackListener.on("value",snap=>{
+
+        const data = snap.val();
+
+        if(!data) return;
+
+        if(data.received){
+
+            document.getElementById("sendStatus").innerHTML =
+                "✅ ĐÃ GỬI";
+
+            document.getElementById("sendStatus").style.color =
+                "green";
+
+        }
+
+    });
+
+}
 function loginJudge(){
 
     const id =
@@ -218,11 +313,15 @@ function loginJudge(){
 
         return{
 
-            device:DEVICE_ID,
-            online:true,
-            time:Date.now()
+    device:DEVICE_ID,
 
-        };
+    online:true,
+
+    loginTime:Date.now(),
+
+    heartbeat:Date.now()
+
+};
 
     },function(error,committed){
 
@@ -237,7 +336,8 @@ function loginJudge(){
         }
 
         judgeId=id;
-
+startAckListener();
+	updateHeartbeat();
         localStorage.setItem(
             "judgeId",
             judgeId
@@ -247,16 +347,156 @@ function loginJudge(){
             "judgeTitle"
         ).innerHTML=
         "TRỌNG TÀI - "+judgeId;
+document.getElementById("judgeStatus").innerHTML =
+"🟢 ĐÃ KẾT NỐI";
+document.getElementById("judgeStatus").style.color =
+"green";
+        document.getElementById("judgeSelect").style.display="none";
 
-        document.getElementById(
-            "loginBox"
-        ).style.display="none";
+document.getElementById("loginBtn").style.display="none";
+
+document.getElementById("logoutBtn").style.display="inline-block";
+startHeartbeat();
+    });
+db.ref("judgeOnline/"+judgeId)
+.onDisconnect()
+.remove();
+
+db.ref("judgeReady/"+judgeId)
+.onDisconnect()
+.remove();
+}
+
+function autoLoginJudge(){
+
+    db.ref("judgeOnline/"+judgeId)
+    .transaction(current=>{
+
+        if(
+            current &&
+            current.device!==DEVICE_ID
+        ){
+            return;
+        }
+
+        return{
+
+            device:DEVICE_ID,
+
+            online:true,
+
+            loginTime:Date.now(),
+
+            heartbeat:Date.now()
+
+        };
+
+    },function(error,committed){
+
+        if(!committed){
+
+            localStorage.removeItem("judgeId");
+
+            judgeId="";
+
+            return;
+
+        }
+startAckListener();
+        document.getElementById("judgeTitle").innerHTML=
+        "TRỌNG TÀI - "+judgeId;
+
+        document.getElementById("judgeStatus").innerHTML=
+        "🟢 ĐÃ KẾT NỐI";
+
+        document.getElementById("judgeStatus").style.color=
+        "green";
+
+        document.getElementById("judgeSelect").style.display="none";
+
+        document.getElementById("loginBtn").style.display="none";
+
+        document.getElementById("logoutBtn").style.display="inline-block";
+
+        startHeartbeat();
+
+    });
+db.ref("judgeOnline/"+judgeId)
+.onDisconnect()
+.remove();
+
+db.ref("judgeReady/"+judgeId)
+.onDisconnect()
+.remove();
+}
+function startHeartbeat(){
+
+    if(heartbeat) clearInterval(heartbeat);
+
+    heartbeat = setInterval(()=>{
+
+        if(!judgeId) return;
+
+        db.ref("judgeOnline/"+judgeId+"/heartbeat")
+        .set(Date.now());
+
+    },5000);
+
+}
+function logoutJudge(){
+
+    if(!judgeId) return;
+if(ackListener){
+    ackListener.off();
+    ackListener=null;
+}
+    db.ref("judgeOnline/"+judgeId)
+    .remove()
+    .then(()=>{
+
+        localStorage.removeItem("judgeId");
+db.ref("judgeReady/"+judgeId).remove();
+        judgeId="";
+
+        document.getElementById("judgeTitle").innerHTML="TRỌNG TÀI";
+document.getElementById("judgeStatus").innerHTML =
+"🔴 CHƯA ĐĂNG NHẬP";
+
+document.getElementById("judgeStatus").style.color =
+"red";
+        document.getElementById("judgeSelect").value="";
+
+document.getElementById("judgeSelect").style.display="inline-block";
+
+document.getElementById("loginBtn").style.display="inline-block";
+
+document.getElementById("logoutBtn").style.display="none";
+
+        document.getElementById("logoutBtn").style.display="none";
+if(heartbeat){
+
+    clearInterval(heartbeat);
+
+    heartbeat=null;
+
+}
+    });
+
+}
+function updateHeartbeat(){
+
+    if(!judgeId) return;
+
+    db.ref("judgeOnline/"+judgeId).update({
+
+        heartbeat: Date.now()
 
     });
 
 }
-/* ===== RESET UI ===== */
+setInterval(updateHeartbeat,5000);
 
+/* ===== RESET UI ===== */
 function resetUI() {
     resultBox.textContent = "KẾT QUẢ";
     resultBox.style.color = "black";
@@ -266,18 +506,22 @@ function resetUI() {
 
     btnRed.classList.remove("active", "disabled");
     btnBlue.classList.remove("active", "disabled");
+document.getElementById("sendStatus").innerHTML="";
 }
 
 /* ===== LOCK / UNLOCK ===== */
 
-function lockUI() {
-    document.querySelectorAll("button").forEach(btn => btn.disabled = true);
+function lockUI(){
+    document.getElementById("btnRed").disabled=true;
+    document.getElementById("btnBlue").disabled=true;
+
 }
 
-function unlockUI() {
-    document.querySelectorAll("button").forEach(btn => btn.disabled = false);
-}
+function unlockUI(){
+    document.getElementById("btnRed").disabled=false;
+    document.getElementById("btnBlue").disabled=false;
 
+}
 /* ===== BEEP ===== */
 
 let audioCtx;
@@ -298,7 +542,13 @@ function beep() {
 /* ===== SEND RESULT (SAFE) ===== */
 
 function sendResult(val) {
+    if(!judgeId){
 
+    alert("Hãy đăng nhập.");
+
+    return;
+
+}
     if (locked) return;
 
     if (hasVotedThisMatch) {
@@ -317,12 +567,22 @@ function sendResult(val) {
         lockUI();
         return;
     }
+document.getElementById("sendStatus").innerHTML =
+"⏳ ĐANG GỬI...";
+document.getElementById("sendStatus").style.color =
+"orange";
 
         voteRef.set({
-    	match: currentMatchNumber,
-    	vote: val,
-    	time: Date.now()
-	}).then(() => {
+
+    match:currentMatchNumber,
+
+    vote:val,
+
+    time:Date.now(),
+
+    received:false
+
+}).then(() => {
 
     hasVotedThisMatch = true;
     lockUI();
@@ -373,12 +633,16 @@ db.ref("matchHistory")
         const data = child.val();
         const div = document.createElement("div");
 
-        div.innerHTML =
-            "<b>" + child.key + "</b> → " +
-            data.result +
-            " | J1:" + (data.votes?.J1?.vote || "-") +
-            " J2:" + (data.votes?.J2?.vote || "-") +
-            " J3:" + (data.votes?.J3?.vote || "-");
+        let txt="<b>"+child.key+"</b> → "+data.result;
+
+for(let i=1;i<=5;i++){
+
+    txt+=" J"+i+":"
+        +(data.votes?.["J"+i]?.vote || "-");
+
+}
+
+div.innerHTML=txt;
 
         box.appendChild(div);
 
@@ -386,20 +650,22 @@ db.ref("matchHistory")
 
 });
 
-window.addEventListener(
-"beforeunload",
+window.addEventListener("beforeunload",()=>{
 
-()=>{
+    if(heartbeat){
 
-if(judgeId){
+        clearInterval(heartbeat);
 
-db.ref(
-"judgeOnline/"+judgeId
-).remove();
+    }
 
-}
+    if(judgeId){
+
+        db.ref("judgeOnline/"+judgeId).remove();
+	db.ref("judgeReady/"+judgeId).remove();
+    }
 
 });
+
 </script>
 
 </body>
