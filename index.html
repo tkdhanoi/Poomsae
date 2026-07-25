@@ -4,7 +4,6 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Bảng điểm Trọng tài</title>
-
 <style>
 body {
     font-family: Arial, sans-serif;
@@ -13,12 +12,11 @@ body {
     text-transform: uppercase;
 }
 h2 { margin: 5px 0; }
-
 .match {
-    font-size: 22px;
+    font-size: 24px;
     margin: 10px 0;
+    color: blue;
 }
-
 .result {
     margin: 10px auto;
     padding: 12px;
@@ -26,73 +24,111 @@ h2 { margin: 5px 0; }
     border: 2px solid #1e3a8a;
     font-size: 24px;
     font-weight: bold;
-    max-width: 200px;
+    max-width: 180px;
 }
-
 .buttons {
     display: flex;
     gap: 10px;
     margin-top: 15px;
 }
-
 button {
     flex: 1;
-    height: 130px;
+    height: 180px;
     font-size: 60px;
     border: none;
     border-radius: 18px;
     color: white;
     font-weight: bold;
 }
-
 .red { background: #b91c1c; }
 .blue { background: #1e3a8a; }
-
+.court-btn{
+    flex:none;
+    width:120px;
+    height:34px;
+    font-size:16px;
+    font-weight:bold;
+    border:none;
+    border-radius:6px;
+    color:#fff;
+    cursor:pointer;
+}
+.court-btn:hover{
+    background:#1d4ed8;
+}
+.court-btn:active{
+    transform:scale(.97);
+}
+#courtSelect{
+    width:90px;
+    height:34px;
+    padding:0 10px;
+    font-size:20px;
+    font-weight:bold;
+    border:1px solid #cbd5e1;
+    border-radius:6px;
+    background:#fff;
+    color:#111;
+    cursor:pointer;
+    outline:none;
+    transition:.2s;
+}
+#courtSelect:hover{
+    border-color:#2563eb;
+}
+#courtSelect:focus{
+    border-color:#2563eb;
+    box-shadow:0 0 0 3px rgba(37,99,235,.15);
+}
 #loginBox{
 display:flex;
 gap:8px;
 align-items:center;
 }
-
 #loginBox select{
+width:80px;
 height:34px;
 font-size:16px;
 }
-
 #loginBox button{
 height:34px;
 padding:0 14px;
 font-size:16px;
 flex:none;
 }
+#loginBox button:hover{
+    background:#1d4ed8;
 button.active {
     box-shadow: 0 0 20px 5px yellow;
     transform: scale(1.05);
 }
-
 button.disabled {
     opacity: 0.4;
 }
-
 </style>
-
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-database-compat.js"></script>
 </head>
-
 <body>
-
-
 <div style="
-display:flex;
-justify-content:center;
-align-items:center;
-gap:15px;
-margin-bottom:10px;
-">
-
+	display:flex;
+	justify-content:center;
+	align-items:center;
+	gap:15px;
+	margin-bottom:10px;
+	font-size:16px;
+	">
+<select id="courtSelect">
+    <option value="SAN1">SÂN 1</option>
+    <option value="SAN2">SÂN 2</option>
+    <option value="SAN3">SÂN 3</option>
+    <option value="SAN4">SÂN 4</option>
+</select>
+<button class="court-btn" onclick="changeCourt()">
+    XÁC NHẬN
+</button>
+&nbsp;&nbsp;&nbsp;
 <h2 id="judgeTitle">TRỌNG TÀI</h2>
-
 <div id="loginBox">
 <select id="judgeSelect">
 <option value="">CHỌN</option>
@@ -102,41 +138,34 @@ margin-bottom:10px;
 <option value="J4">J4</option>
 <option value="J5">J5</option>
 </select>
-
-<button
-id="loginBtn"
-onclick="loginJudge()">
+		
+<button id="loginBtn"onclick="loginJudge()">
 ĐĂNG NHẬP
 </button>
 
-<button
-id="logoutBtn"
-onclick="logoutJudge()"
+<button id="logoutBtn"onclick="logoutJudge()"
 style="display:none;">
 ĐĂNG XUẤT
 </button>
 <div id="judgeStatus"
 style="
-font-size:18px;
+font-size:16px;
 font-weight:bold;
 color:#666;
 margin-bottom:8px;">
 🔴 CHƯA ĐĂNG NHẬP
 </div>
 </div>
-
 </div>
-
 <div class="match">
-    TRẬN: <span id="matchNum">1</span>
+    TRẬN SỐ: <span id="matchNum">1</span>
 </div>
-
 <div class="result" id="resultBox">
     KẾT QUẢ
 </div>
 <div id="sendStatus"
 style="
-font-size:18px;
+font-size:16px;
 font-weight:bold;
 margin-top:8px;
 color:#666;">
@@ -145,20 +174,16 @@ color:#666;">
     <button id="btnRed" class="red" onclick="sendResult('d')">ĐỎ</button>
     <button id="btnBlue" class="blue" onclick="sendResult('x')">XANH</button>
 </div>
-
 <div id="historyBox" style="
 height:200px;
 overflow-y:auto;
 border:1px solid #ccc;
 margin-top:10px;
 padding:5px;
-font-size:16px;">
+font-size:18px;">
 </div>
-
 <script>
-
 /* ===== FIREBASE CONFIG ===== */
-
 const firebaseConfig = {
   apiKey: "AIzaSyAFfssRfTNd6xgx9gQ_dxoIkHvRbManzIc",
   authDomain: "hanoitkd-dk.firebaseapp.com",
@@ -168,57 +193,67 @@ const firebaseConfig = {
   messagingSenderId: "303725992268",
   appId: "1:303725992268:web:541b17d233cd0f15a8d7e9"
 };
-
 firebase.initializeApp(firebaseConfig);
 const db = firebase.database();
+/*************************************************
+ * COURT MANAGER
+ *************************************************/
+const DEFAULT_COURT = "SAN1";
+let courtId =
+    localStorage.getItem("courtId") ||
+    DEFAULT_COURT;
+/* Lưu sân */
+function saveCourt(id){
+    courtId = id;
+    localStorage.setItem(
+        "courtId",
+        id
+    );
+}
+/* Đọc sân */
+function getCourt(){
+    return courtId;
+}
+/* Firebase Reference */
+function courtRef(path){
+    return db.ref(
+        `courts/${courtId}/${path}`
+    );
+}
+function changeCourt(){
+    const id = document.getElementById("courtSelect").value;
+    saveCourt(id);
+    location.reload();
+    }
 const connectedRef = firebase.database().ref(".info/connected");
-
 connectedRef.on("value", snap => {
-
     if (!judgeId) return;
-
     if (snap.val() === true) {
-
         document.getElementById("judgeStatus").innerHTML =
             "🟢 ĐÃ KẾT NỐI";
-
         document.getElementById("judgeStatus").style.color =
             "green";
-
     } else {
-
         document.getElementById("judgeStatus").innerHTML =
             "🔴 MẤT KẾT NỐI";
-
         document.getElementById("judgeStatus").style.color =
             "red";
-
     }
-
 });
 let judgeCount=3;
-
-db.ref("settings/judgeCount")
+courtRef("settings/judgeCount")
 .on("value",snap=>{
-
     judgeCount=snap.val()||3;
-
 });
 /* ===== AUTO ASSIGN JUDGE ID ===== */
-
 let judgeId = localStorage.getItem("judgeId") || "";
-
 const DEVICE_ID =
     localStorage.getItem("deviceId") ||
     crypto.randomUUID();
-
 localStorage.setItem("deviceId", DEVICE_ID);
-
 console.log("Judge ID:", judgeId);
 if(judgeId){autoLoginJudge();}
-
 /* ===== VARIABLES ===== */
-
 let hasVotedThisMatch = false;
 let currentMatchNumber = 1;
 let locked = false;
@@ -226,115 +261,75 @@ lockUI();
 let heartbeat = null;
 const resultBox = document.getElementById("resultBox");
 const matchNum = document.getElementById("matchNum");
-
 /* ===== LOCK LISTENER ===== */
-
-db.ref("matchLocked").on("value", snap => {
+courtRef("matchLocked").on("value", snap => {
     locked = !!snap.val();
 });
-
 /* ===== MATCH CHANGE ===== */
-
-db.ref("currentMatch").on("value", snap => {
-
+courtRef("currentMatch").on("value", snap => {
     const match = snap.val();
     if (!match) return;
-
     currentMatchNumber = match;
     matchNum.textContent = match;
 if(judgeId){
-
-    db.ref("judgeReady/"+judgeId).set({
-
+    courtRef("judgeReady/"+judgeId).set({
         match:currentMatchNumber,
         ready:true,
 	device: DEVICE_ID,
         time:Date.now()
-
     });
-
 }
     hasVotedThisMatch = false;
     unlockUI();
     resetUI();
-
 });
 let ackListener = null;
-
 function startAckListener(){
-
     if(!judgeId) return;
-
     if(ackListener){
         ackListener.off();
     }
-
     ackListener =
-        db.ref("liveResults/"+judgeId);
-
+        courtRef("liveResults/"+judgeId);
     ackListener.on("value",snap=>{
-
         const data = snap.val();
-
         if(!data) return;
-
         if(data.received){
-
             document.getElementById("sendStatus").innerHTML =
                 "✅ ĐÃ GỬI";
-
             document.getElementById("sendStatus").style.color =
                 "green";
-
         }
-
     });
-
 }
 function loginJudge(){
-
     const id =
         document.getElementById("judgeSelect").value;
-
     if(!id){
         alert("Chọn trọng tài");
         return;
     }
-
-    db.ref("judgeOnline/"+id)
+    courtRef("judgeOnline/"+id)
     .transaction(current=>{
-
         if(
             current &&
             current.device!==DEVICE_ID
         ){
             return;
         }
-
         return{
-
     device:DEVICE_ID,
-
     online:true,
-
     loginTime:Date.now(),
-
     heartbeat:Date.now()
-
 };
-
     },function(error,committed){
-
         if(!committed){
-
             alert(
                 id+" đang được sử dụng."
             );
-
             return;
-
         }
-
         judgeId=id;
 startAckListener();
 	updateHeartbeat();
@@ -342,7 +337,6 @@ startAckListener();
             "judgeId",
             judgeId
         );
-
         document.getElementById(
             "judgeTitle"
         ).innerHTML=
@@ -351,186 +345,126 @@ document.getElementById("judgeStatus").innerHTML =
 "🟢 ĐÃ KẾT NỐI";
 document.getElementById("judgeStatus").style.color =
 "green";
-        document.getElementById("judgeSelect").style.display="none";
-
+document.getElementById("judgeSelect").style.display="none";
 document.getElementById("loginBtn").style.display="none";
-
 document.getElementById("logoutBtn").style.display="inline-block";
 startHeartbeat();
     });
-db.ref("judgeOnline/"+judgeId)
+courtRef("judgeOnline/"+judgeId)
 .onDisconnect()
 .remove();
-
-db.ref("judgeReady/"+judgeId)
+courtRef("judgeReady/"+judgeId)
 .onDisconnect()
 .remove();
 }
-
 function autoLoginJudge(){
-
-    db.ref("judgeOnline/"+judgeId)
+    courtRef("judgeOnline/"+judgeId)
     .transaction(current=>{
-
         if(
             current &&
             current.device!==DEVICE_ID
         ){
             return;
         }
-
         return{
-
             device:DEVICE_ID,
-
             online:true,
-
             loginTime:Date.now(),
-
             heartbeat:Date.now()
-
         };
-
     },function(error,committed){
-
         if(!committed){
-
             localStorage.removeItem("judgeId");
-
             judgeId="";
-
             return;
-
         }
-startAckListener();
+	startAckListener();
         document.getElementById("judgeTitle").innerHTML=
         "TRỌNG TÀI - "+judgeId;
-
         document.getElementById("judgeStatus").innerHTML=
         "🟢 ĐÃ KẾT NỐI";
-
         document.getElementById("judgeStatus").style.color=
         "green";
-
         document.getElementById("judgeSelect").style.display="none";
-
         document.getElementById("loginBtn").style.display="none";
-
         document.getElementById("logoutBtn").style.display="inline-block";
-
-        startHeartbeat();
-
+    startHeartbeat();
     });
-db.ref("judgeOnline/"+judgeId)
+courtRef("judgeOnline/"+judgeId)
 .onDisconnect()
 .remove();
-
-db.ref("judgeReady/"+judgeId)
+courtRef("judgeReady/"+judgeId)
 .onDisconnect()
 .remove();
 }
 function startHeartbeat(){
-
     if(heartbeat) clearInterval(heartbeat);
-
     heartbeat = setInterval(()=>{
-
         if(!judgeId) return;
-
-        db.ref("judgeOnline/"+judgeId+"/heartbeat")
+        courtRef("judgeOnline/"+judgeId+"/heartbeat")
         .set(Date.now());
-
     },5000);
-
 }
 function logoutJudge(){
-
     if(!judgeId) return;
 if(ackListener){
     ackListener.off();
     ackListener=null;
 }
-    db.ref("judgeOnline/"+judgeId)
+    courtRef("judgeOnline/"+judgeId)
     .remove()
     .then(()=>{
-
         localStorage.removeItem("judgeId");
-db.ref("judgeReady/"+judgeId).remove();
+    courtRef("judgeReady/"+judgeId).remove();
         judgeId="";
-
         document.getElementById("judgeTitle").innerHTML="TRỌNG TÀI";
 document.getElementById("judgeStatus").innerHTML =
 "🔴 CHƯA ĐĂNG NHẬP";
-
 document.getElementById("judgeStatus").style.color =
 "red";
-        document.getElementById("judgeSelect").value="";
-
+document.getElementById("judgeSelect").value="";
 document.getElementById("judgeSelect").style.display="inline-block";
-
 document.getElementById("loginBtn").style.display="inline-block";
-
 document.getElementById("logoutBtn").style.display="none";
-
-        document.getElementById("logoutBtn").style.display="none";
+document.getElementById("logoutBtn").style.display="none";
 if(heartbeat){
-
     clearInterval(heartbeat);
-
     heartbeat=null;
-
 }
     });
-
 }
 function updateHeartbeat(){
-
     if(!judgeId) return;
-
-    db.ref("judgeOnline/"+judgeId).update({
-
+    courtRef("judgeOnline/"+judgeId).update({
         heartbeat: Date.now()
-
     });
-
 }
 setInterval(updateHeartbeat,5000);
-
 /* ===== RESET UI ===== */
 function resetUI() {
     resultBox.textContent = "KẾT QUẢ";
     resultBox.style.color = "black";
-
     const btnRed = document.getElementById("btnRed");
     const btnBlue = document.getElementById("btnBlue");
-
     btnRed.classList.remove("active", "disabled");
     btnBlue.classList.remove("active", "disabled");
 document.getElementById("sendStatus").innerHTML="";
 }
-
 /* ===== LOCK / UNLOCK ===== */
-
 function lockUI(){
     document.getElementById("btnRed").disabled=true;
     document.getElementById("btnBlue").disabled=true;
-
 }
-
 function unlockUI(){
     document.getElementById("btnRed").disabled=false;
     document.getElementById("btnBlue").disabled=false;
-
 }
 /* ===== BEEP ===== */
-
 let audioCtx;
-
 function beep() {
     try {
         if (!audioCtx)
             audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-
         const osc = audioCtx.createOscillator();
         osc.frequency.value = 900;
         osc.connect(audioCtx.destination);
@@ -538,31 +472,21 @@ function beep() {
         osc.stop(audioCtx.currentTime + 0.08);
     } catch(e){}
 }
-
 /* ===== SEND RESULT (SAFE) ===== */
-
 function sendResult(val) {
     if(!judgeId){
-
     alert("Hãy đăng nhập.");
-
     return;
-
 }
     if (locked) return;
-
     if (hasVotedThisMatch) {
         alert("Bạn đã vote trận này rồi!");
         return;
     }
-
-    const voteRef = db.ref("liveResults/" + judgeId);
-
+    const voteRef = courtRef("liveResults/" + judgeId);
     voteRef.once("value").then(snapshot => {
-
     if (snapshot.exists() &&
         String(snapshot.val().match) === String(currentMatchNumber)) {
-
         hasVotedThisMatch = true;
         lockUI();
         return;
@@ -571,24 +495,15 @@ document.getElementById("sendStatus").innerHTML =
 "⏳ ĐANG GỬI...";
 document.getElementById("sendStatus").style.color =
 "orange";
-
-        voteRef.set({
-
+    voteRef.set({
     match:currentMatchNumber,
-
     vote:val,
-
     time:Date.now(),
-
     received:false
-
 }).then(() => {
-
     hasVotedThisMatch = true;
     lockUI();
-
     highlightVote(val); // ✅ thêm dòng này
-
     if (val === "x") {
         resultBox.textContent = "XANH THẮNG";
         resultBox.style.color = "#1d4ed8";
@@ -596,20 +511,15 @@ document.getElementById("sendStatus").style.color =
         resultBox.textContent = "ĐỎ THẮNG";
         resultBox.style.color = "red";
     }
-
     	beep();
 	});
-
     	});
 	}
-
 function highlightVote(val) {
     const btnRed = document.getElementById("btnRed");
     const btnBlue = document.getElementById("btnBlue");
-
     btnRed.classList.remove("active");
     btnBlue.classList.remove("active");
-
     if (val === "x") {
         btnBlue.classList.add("active");
         btnRed.classList.add("disabled");
@@ -618,55 +528,36 @@ function highlightVote(val) {
         btnBlue.classList.add("disabled");
     }
 }
-
 /* ===== LOAD HISTORY 10 MATCH ===== */
-
-db.ref("matchHistory")
+courtRef("matchHistory")
 .limitToLast(10)
 .on("value", snap => {
-
     const box = document.getElementById("historyBox");
     box.innerHTML = "";
-
     snap.forEach(child => {
-
         const data = child.val();
         const div = document.createElement("div");
-
         let txt="<b>"+child.key+"</b> → "+data.result;
-
 for(let i=1;i<=5;i++){
-
     txt+=" J"+i+":"
         +(data.votes?.["J"+i]?.vote || "-");
-
 }
-
 div.innerHTML=txt;
-
         box.appendChild(div);
-
     });
-
 });
-
 window.addEventListener("beforeunload",()=>{
-
     if(heartbeat){
-
         clearInterval(heartbeat);
-
     }
-
     if(judgeId){
-
-        db.ref("judgeOnline/"+judgeId).remove();
-	db.ref("judgeReady/"+judgeId).remove();
+        courtRef("judgeOnline/"+judgeId).remove();
+	courtRef("judgeReady/"+judgeId).remove();
     }
-
 });
-
+window.onload=()=>{
+    document.getElementById("courtSelect").value=courtId;
+}
 </script>
-
 </body>
 </html>
